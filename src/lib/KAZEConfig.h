@@ -40,7 +40,11 @@ enum DIFFUSIVITY_TYPE {
   PM_G1 = 0,
   PM_G2 = 1,
   WEICKERT = 2,
-  CHARBONNIER = 3
+  CHARBONNIER = 3,
+  GEMAN_MCCLURE = 4,
+  COMPOSITE_G1_G2 = 5,
+  COMPOSITE_G2_CHARBONNIER = 6, 
+  COMPOSITE_GM_CHARBONNIER = 7
 };
 
 /* ************************************************************************* */

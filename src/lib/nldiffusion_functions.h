@@ -66,6 +66,22 @@ void weickert_diffusivity(const cv::Mat& Lx, const cv::Mat& Ly, cv::Mat& dst, co
 /// Proceedings of Algorithmy 2000
 void charbonnier_diffusivity(const cv::Mat& Lx, const cv::Mat& Ly, cv::Mat& dst, const float k);
 
+/// This function computes Geman-McClure conductivity coefficient
+/// ggm = 1 / (1 + dL^2 / k^2)^2
+/// @param Lx First order image derivative in X-direction (horizontal)
+/// @param Ly First order image derivative in Y-direction (vertical)
+/// @param dst Output image (must be preallocated, CV_32F, same size as Lx)
+/// @param k Contrast factor parameter
+void geman_mcclure_diffusivity(const cv::Mat& Lx, const cv::Mat& Ly, cv::Mat& dst, const float k);
+
+/// This function blends two conductivities: dst = (1-w)*gA + w*gB
+/// The result is clamped to [0, 1], since FED assumes 0 <= c <= 1
+/// @param gA Conductivity for low scales (weight 1-w)
+/// @param gB Conductivity for high scales (weight w)
+/// @param dst Output blended conductivity
+/// @param w Blend weight (clamped to [0, 1])
+void blend_diffusivities(const cv::Mat& gA, const cv::Mat& gB, cv::Mat& dst, const float w);
+
 /// This function computes a good empirical value for the k contrast factor
 /// given an input image, the percentile (0-1), the gradient scale and the number of bins in the histogram
 /// @param img Input image

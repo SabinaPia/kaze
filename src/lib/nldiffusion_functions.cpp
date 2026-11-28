@@ -120,6 +120,41 @@ void charbonnier_diffusivity(const cv::Mat& Lx, const cv::Mat& Ly, cv::Mat& dst,
 }
 
 /* ************************************************************************* */
+void geman_mcclure_diffusivity(const cv::Mat& Lx, const cv::Mat& Ly, cv::Mat& dst, const float k) {
+
+  cv::Size sz = Lx.size();
+  float inv_k = 1.0 / (k*k);
+  for (int y = 0; y < sz.height; y++) {
+    const float* Lx_row = Lx.ptr<float>(y);
+    const float* Ly_row = Ly.ptr<float>(y);
+    float* dst_row = dst.ptr<float>(y);
+    for (int x = 0; x < sz.width; x++) {
+      float den = 1.0 + inv_k*(Lx_row[x]*Lx_row[x] + Ly_row[x]*Ly_row[x]);
+      dst_row[x] = 1.0 / (den*den);
+    }
+  }
+}
+
+/* ************************************************************************* */
+void blend_diffusivities(const cv::Mat& gA, const cv::Mat& gB, cv::Mat& dst, const float w) {
+
+  const float wc = w < 0.f ? 0.f : (w > 1.f ? 1.f : w);
+
+  cv::addWeighted(gA, 1.0 - wc, gB, wc, 0.0, dst);
+
+  // Safety clamp: FED assumes 0 <= c <= 1
+  for (int y = 0; y < dst.rows; y++) {
+    float* dst_row = dst.ptr<float>(y);
+    for (int x = 0; x < dst.cols; x++) {
+      if (dst_row[x] < 0.f)
+        dst_row[x] = 0.f;
+      else if (dst_row[x] > 1.f)
+        dst_row[x] = 1.f;
+    }
+  }
+}
+
+/* ************************************************************************* */
 float compute_k_percentile(const cv::Mat& img, float perc, float gscale,
                            size_t nbins, size_t ksize_x, size_t ksize_y) {
 

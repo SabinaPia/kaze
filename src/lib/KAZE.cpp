@@ -96,6 +96,42 @@ void KAZE::Allocate_Memory_Evolution() {
 }
 
 /* ************************************************************************* */
+/// @brief This method computes a simple conductivity in dst
+
+static void base_diffusivity(const DIFFUSIVITY_TYPE type, const cv::Mat& Lx, const cv::Mat& Ly,
+                             cv::Mat& dst, const float k) {
+  switch (type) {
+    case PM_G1:         pm_g1(Lx, Ly, dst, k); break;
+    case PM_G2:         pm_g2(Lx, Ly, dst, k); break;
+    case WEICKERT:      weickert_diffusivity(Lx, Ly, dst, k); break;
+    case CHARBONNIER:   charbonnier_diffusivity(Lx, Ly, dst, k); break;
+    case GEMAN_MCCLURE: geman_mcclure_diffusivity(Lx, Ly, dst, k); break;
+    default: break;
+  }
+}
+
+/* ************************************************************************* */
+/// @brief Computes a composite conductivity in Lflow: Lflow = (1-w)*A + w*B
+/// @param a Function for low scales (weight 1-w)
+/// @param b Function for high scales (weight w)
+/// @param Lx Smoothed image derivative in x
+/// @param Ly Smoothed image derivative in y
+/// @param gLow Auxiliary buffer for A (preallocated)
+/// @param gHigh Auxiliary buffer for B (preallocated)
+/// @param Lflow Output blended conductivity (preallocated)
+/// @param k Contrast factor
+/// @param w Blend weight in [0, 1]
+static void composite_diffusivity(const DIFFUSIVITY_TYPE a, const DIFFUSIVITY_TYPE b,
+                                  const cv::Mat& Lx, const cv::Mat& Ly,
+                                  cv::Mat& gLow, cv::Mat& gHigh, cv::Mat& Lflow,
+                                  const float k, const float w) {
+  base_diffusivity(a, Lx, Ly, gLow, k);
+  base_diffusivity(b, Lx, Ly, gHigh, k);
+  blend_diffusivities(gLow, gHigh, Lflow, w);
+}
+
+/* ************************************************************************* */
+
 int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
 
   double t2 = 0.0, t1 = 0.0;
@@ -116,6 +152,12 @@ int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
   // Allocate memory for the flow and step images
   cv::Mat Lflow = cv::Mat::zeros(evolution_[0].Lt.rows, evolution_[0].Lt.cols, CV_32F);
   cv::Mat Lstep = cv::Mat::zeros(evolution_[0].Lt.rows, evolution_[0].Lt.cols, CV_32F);
+  
+  // Allocate memory for the low and high scale diffusivities
+  cv::Mat gLow  = cv::Mat::zeros(evolution_[0].Lt.rows, evolution_[0].Lt.cols, CV_32F);
+  cv::Mat gHigh = cv::Mat::zeros(evolution_[0].Lt.rows, evolution_[0].Lt.cols, CV_32F);
+  const float sigma_min = evolution_.front().esigma;
+  const float sigma_max = evolution_.back().esigma;
 
   // Firstly compute the kcontrast factor
   Compute_KContrast(img);
@@ -138,6 +180,12 @@ int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
     cv::Scharr(evolution_[i].Lsmooth, evolution_[i].Lx, CV_32F, 1, 0, 1, 0, cv::BORDER_DEFAULT);
     cv::Scharr(evolution_[i].Lsmooth, evolution_[i].Ly, CV_32F, 0, 1, 1, 0, cv::BORDER_DEFAULT);
 
+    // Weight min-max (protected against division by zero)
+    const float sigma_range = sigma_max - sigma_min;
+    const float w_minmax = (sigma_range > 0.f)
+                         ? (evolution_[i].esigma - sigma_min) / sigma_range
+                         : 0.f;
+
     // Compute the conductivity equation
     switch (options_.diffusivity) {
       case PM_G1:
@@ -152,8 +200,31 @@ int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
       case CHARBONNIER:
         charbonnier_diffusivity(evolution_[i].Lx, evolution_[i].Ly, Lflow, options_.kcontrast);
       break;
+      case GEMAN_MCCLURE:
+        geman_mcclure_diffusivity(evolution_[i].Lx, evolution_[i].Ly, Lflow, options_.kcontrast);
+      break;
+      case COMPOSITE_G1_G2:
+        composite_diffusivity(PM_G1, PM_G2, evolution_[i].Lx, evolution_[i].Ly,
+                              gLow, gHigh, Lflow, options_.kcontrast, w_minmax);
+      break;
+      case COMPOSITE_G2_CHARBONNIER:
+        composite_diffusivity(PM_G2, CHARBONNIER, evolution_[i].Lx, evolution_[i].Ly,
+                              gLow, gHigh, Lflow, options_.kcontrast, w_minmax);
+      break;
+      case COMPOSITE_GM_CHARBONNIER:
+        composite_diffusivity(GEMAN_MCCLURE, CHARBONNIER, evolution_[i].Lx, evolution_[i].Ly,
+                              gLow, gHigh, Lflow, options_.kcontrast, w_minmax);
+      break;
       default:
         cerr << "Diffusivity: " << options_.diffusivity << " is not supported" << endl;
+        return -1;
+    }
+
+    // Check if the user wants to see the range of the conductivity equation
+    if (options_.verbosity == true && options_.diffusivity >= COMPOSITE_G1_G2) {
+      double gmin = 0.0, gmax = 0.0;
+      cv::minMaxLoc(Lflow, &gmin, &gmax);
+      cout << "Lflow range: [" << gmin << ", " << gmax << "]" << endl;
     }
 
     // Perform FED n inner steps

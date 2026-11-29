@@ -1,6 +1,8 @@
 build/
+build_debug/
 datasets/oxford/
 datasets/DNIM/*
+results_*.csv
 
 !datasets/DNIM/day.jpg
 !datasets/DNIM/night.jpg

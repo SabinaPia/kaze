@@ -40,7 +40,8 @@ set(KAZE_SRCS
     lib/fed.h                    lib/fed.cpp
     lib/nldiffusion_functions.h  lib/nldiffusion_functions.cpp
     lib/utils.h                  lib/utils.cpp
-    lib/ESIHE.h                  lib/ESIHE.cpp)
+    lib/ESIHE.h                  lib/ESIHE.cpp
+    lib/preprocessing.h          lib/preprocessing.cpp)
 
 add_library(KAZE ${KAZE_SRCS})
 target_link_libraries(KAZE ${OpenCV_LIBS})
@@ -61,6 +62,10 @@ target_link_libraries(kaze_compare KAZE)
 add_executable(esihe_test esihe_test.cpp)
 target_link_libraries(esihe_test KAZE)
 
+# Day/night matching with preprocessing of the night image
+add_executable(daynight_match daynight_match.cpp)
+target_link_libraries(daynight_match KAZE)
+
 # ============================================================================ #
 # Library installation
 install(TARGETS KAZE DESTINATION ${KAZE_INSTALL_PREFIX})
@@ -71,6 +76,7 @@ install(FILES
     lib/nldiffusion_functions.h
     lib/KAZEConfig.h
     lib/ESIHE.h
+    lib/preprocessing.h
     DESTINATION
     ${KAZE_INCLUDE_PREFIX}
 )

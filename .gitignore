@@ -1,1 +1,6 @@
 build/
+datasets/oxford/
+datasets/DNIM/*
+
+!datasets/DNIM/day.jpg
+!datasets/DNIM/night.jpg

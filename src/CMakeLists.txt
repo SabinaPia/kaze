@@ -39,7 +39,8 @@ set(KAZE_SRCS
     lib/KAZE.h                   lib/KAZE.cpp
     lib/fed.h                    lib/fed.cpp
     lib/nldiffusion_functions.h  lib/nldiffusion_functions.cpp
-    lib/utils.h                  lib/utils.cpp)
+    lib/utils.h                  lib/utils.cpp
+    lib/ESIHE.h                  lib/ESIHE.cpp)
 
 add_library(KAZE ${KAZE_SRCS})
 target_link_libraries(KAZE ${OpenCV_LIBS})
@@ -56,6 +57,10 @@ target_link_libraries(kaze_match KAZE)
 add_executable(kaze_compare kaze_compare.cpp)
 target_link_libraries(kaze_compare KAZE)
 
+# ESIHE preprocessing test
+add_executable(esihe_test esihe_test.cpp)
+target_link_libraries(esihe_test KAZE)
+
 # ============================================================================ #
 # Library installation
 install(TARGETS KAZE DESTINATION ${KAZE_INSTALL_PREFIX})
@@ -65,6 +70,7 @@ install(FILES
     lib/utils.h
     lib/nldiffusion_functions.h
     lib/KAZEConfig.h
+    lib/ESIHE.h
     DESTINATION
     ${KAZE_INCLUDE_PREFIX}
 )

@@ -47,10 +47,10 @@ int parse_input_options(KAZEOptions& options, std::string& img_path1, std::strin
 int main( int argc, char *argv[] ) {
 
   KAZEOptions options;
-  cv::Mat img1, img1_32, img2, img2_32, img1_rgb, img2_rgb, img_com, img_r;
+  cv::Mat img1, img1_32, img2, img2_32, img1_rgb, img2_rgb;
   cv::Mat desc1, desc2, HG;
   string img_path1, img_path2, homography_path;
-  float ratio = 0.0, rfactor = .90;
+  float ratio = 0.0;
   vector<cv::KeyPoint> kpts1, kpts2;
   vector<vector<cv::DMatch> > dmatches;
 
@@ -82,12 +82,6 @@ int main( int argc, char *argv[] ) {
   // Convert the images to float
   img1.convertTo(img1_32, CV_32F, 1.0/255.0, 0);
   img2.convertTo(img2_32, CV_32F, 1.0/255.0, 0);
-
-  // Color images for results visualization
-  img1_rgb = cv::Mat(cv::Size(img1.cols,img1.rows), CV_8UC3);
-  img2_rgb = cv::Mat(cv::Size(img2.cols,img1.rows), CV_8UC3);
-  img_com = cv::Mat(cv::Size(img1.cols*2,img1.rows), CV_8UC3);
-  img_r = cv::Mat(cv::Size(img_com.cols*rfactor, img_com.rows*rfactor), CV_8UC3);
 
   // Read ground truth homography file
   bool use_ransac = false;
@@ -148,18 +142,6 @@ int main( int argc, char *argv[] ) {
   noutliers = nmatches - ninliers;
   ratio = 100.0*((float) ninliers / (float) nmatches);
 
-  // Prepare the visualization
-  cvtColor(img1, img1_rgb, cv::COLOR_GRAY2BGR);
-  cvtColor(img2, img2_rgb, cv::COLOR_GRAY2BGR);
-
-  // Draw the list of detected points
-  draw_keypoints(img1_rgb,kpts1);
-  draw_keypoints(img2_rgb,kpts2);
-
-  // Create the new image with a line showing the correspondences
-  draw_inliers(img1_rgb, img2_rgb, img_com, inliers);
-  cv::resize(img_com, img_r, cv::Size(img_r.cols, img_r.rows), 0, 0, cv::INTER_LINEAR);
-
   // Show matching statistics
   cout << "Number of Keypoints Image 1: " << nkpts1 << endl;
   cout << "Number of Keypoints Image 2: " << nkpts2 << endl;
@@ -172,6 +154,28 @@ int main( int argc, char *argv[] ) {
 
   // Show the images in OpenCV windows
   if (g_show) {
+
+     // Prepare the visualization
+    cvtColor(img1, img1_rgb, cv::COLOR_GRAY2BGR);
+    cvtColor(img2, img2_rgb, cv::COLOR_GRAY2BGR);
+
+    // Draw the list of detected points
+    draw_keypoints(img1_rgb,kpts1);
+    draw_keypoints(img2_rgb,kpts2);
+
+    // Canvas sized for the two images, which may have different resolutions
+    cv::Mat canvas = cv::Mat::zeros(std::max(img1.rows, img2.rows),
+                                    img1.cols + img2.cols, CV_8UC3);
+    img1_rgb.copyTo(canvas(cv::Rect(0, 0, img1.cols, img1.rows)));
+    img2_rgb.copyTo(canvas(cv::Rect(img1.cols, 0, img2.cols, img2.rows)));
+
+    // inliers stores pairs: [pt in img1, pt in img2, pt in img1, ...]
+    for (size_t i = 0; i + 1 < inliers.size(); i += 2) {
+      cv::Point2f p1 = inliers[i];
+      cv::Point2f p2 = inliers[i + 1] + cv::Point2f((float)img1.cols, 0.f);
+      cv::line(canvas, p1, p2, cv::Scalar(0, 255, 0), 1, cv::LINE_AA);
+    }
+  
     cv::namedWindow("Image 1", cv::WINDOW_NORMAL);
     cv::namedWindow("Image 2", cv::WINDOW_NORMAL);
     cv::namedWindow("Matches", cv::WINDOW_NORMAL);
@@ -179,7 +183,7 @@ int main( int argc, char *argv[] ) {
 
     cv::imshow("Image 1",img1_rgb);
     cv::imshow("Image 2",img2_rgb);
-    cv::imshow("Matches",img_com);
+    cv::imshow("Matches",canvas);
     cv::waitKey(0);
   }
 

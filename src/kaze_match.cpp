@@ -23,6 +23,9 @@
 using namespace std;
 
 /* ************************************************************************* */
+static bool g_show = true;
+
+/* ************************************************************************* */
 // Some image matching options
 const float MAX_H_ERROR = 2.50;	// Maximum error in pixels to accept an inlier
 const float DRATIO = .80;		// NNDR Matching value
@@ -168,10 +171,19 @@ int main( int argc, char *argv[] ) {
   cout << "Inliers Ratio: " << ratio << endl << endl;
 
   // Show the images in OpenCV windows
-  cv::imshow("Image 1",img1_rgb);
-  cv::imshow("Image 2",img2_rgb);
-  cv::imshow("Matches",img_com);
-  cv::waitKey(0);
+  if (g_show) {
+    cv::namedWindow("Image 1", cv::WINDOW_NORMAL);
+    cv::namedWindow("Image 2", cv::WINDOW_NORMAL);
+    cv::namedWindow("Matches", cv::WINDOW_NORMAL);
+    cv::resizeWindow("Matches", 1200, 400); 
+
+    cv::imshow("Image 1",img1_rgb);
+    cv::imshow("Image 2",img2_rgb);
+    cv::imshow("Matches",img_com);
+    cv::waitKey(0);
+  }
+
+  return 0;
 }
 
 /* ************************************************************************* */
@@ -293,6 +305,9 @@ int parse_input_options(KAZEOptions& options, std::string& img_path1, std::strin
       }
       else if (!strcmp(argv[i],"--verbose")) {
         options.verbosity = true;
+      }
+      else if (!strcmp(argv[i],"--no_display")) {
+        g_show = false;
       }
       else if (!strcmp(argv[i],"--help")) {
         show_input_options_help(1);

@@ -10,7 +10,7 @@ using namespace std;
 static bool g_show = true;
 static bool g_csv = false;
 
-const float MAX_H_ERROR = 2.50;  // Maximum error in pixels to accept an inlier
+const float MAX_H_ERROR = 3; //2.50;  // Maximum error in pixels to accept an inlier
 const float DRATIO = .80;        // NNDR matching value
 
 /* ************************************************************************* */
@@ -138,6 +138,23 @@ int main(int argc, char* argv[]) {
     return -1;
   }
 
+  // Read both images in color (only for the color matching visualization)
+  cv::Mat img1_color = cv::imread(img_path1, cv::IMREAD_COLOR);
+  cv::Mat img2_color = cv::imread(img_path2, cv::IMREAD_COLOR);
+  if (img1_color.empty() || img2_color.empty()) {
+    cerr << "Error loading color images" << endl;
+    return -1;
+  }
+
+  cv::Mat he_img      = preprocessing::apply(preprocessing::Method::HE, img2);
+  cv::Mat esihe_img   = preprocessing::apply(preprocessing::Method::ESIHE, img2);
+  cv::Mat he_esihe_img = preprocessing::apply(preprocessing::Method::HE_ESIHE, img2);
+
+  cv::imwrite("night_gray_cpp.png",     img2);
+  cv::imwrite("night_he_cpp.png",       he_img);
+  cv::imwrite("night_esihe_cpp.png",    esihe_img);
+  cv::imwrite("night_he_esihe_cpp.png", he_esihe_img);
+
   // The second image is the night image: apply the selected preprocessing
   // (on the 8-bit image, before the float conversion)
   img2 = preprocessing::apply(method, img2);
@@ -231,14 +248,32 @@ int main(int argc, char* argv[]) {
       cv::line(canvas, p1, p2, cv::Scalar(0, 255, 0), 1, cv::LINE_AA);
     }
 
+    cv::Mat canvas_color = cv::Mat::zeros(std::max(img1_color.rows, img2_color.rows),
+                                          img1_color.cols + img2_color.cols, CV_8UC3);
+    img1_color.copyTo(canvas_color(cv::Rect(0, 0, img1_color.cols, img1_color.rows)));
+    img2_color.copyTo(canvas_color(cv::Rect(img1_color.cols, 0, img2_color.cols, img2_color.rows)));
+
+    cv::RNG rng(12345);
+    for (size_t i = 0; i + 1 < inliers.size(); i += 2) {
+      cv::Point2f p1 = inliers[i];
+      cv::Point2f p2 = inliers[i + 1] + cv::Point2f((float)img1_color.cols, 0.f);
+      cv::Scalar color(rng.uniform(0, 256), rng.uniform(0, 256), rng.uniform(0, 256));
+      cv::line(canvas_color, p1, p2, color, 1, cv::LINE_AA);
+    }
+    cv::imwrite("matches_color.png", canvas_color);
+
     cv::namedWindow("Image 1", cv::WINDOW_NORMAL);
     cv::namedWindow("Image 2 (preprocessed)", cv::WINDOW_NORMAL);
     cv::namedWindow("Matches", cv::WINDOW_NORMAL);
+    cv::namedWindow("Matches (color)", cv::WINDOW_NORMAL);
     cv::resizeWindow("Matches", 1200, 400);
+    cv::resizeWindow("Matches (color)", 1200, 400);
 
     cv::imshow("Image 1", img1_rgb);
     cv::imshow("Image 2 (preprocessed)", img2_rgb);
     cv::imshow("Matches", canvas);
+    cv::imshow("Matches (color)", canvas_color);
+
     cv::waitKey(0);
   }
 

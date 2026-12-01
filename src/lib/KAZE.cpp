@@ -215,6 +215,14 @@ int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
         composite_diffusivity(GEMAN_MCCLURE, CHARBONNIER, evolution_[i].Lx, evolution_[i].Ly,
                               gLow, gHigh, Lflow, options_.kcontrast, w_minmax);
       break;
+      case COMPOSITE_CHARBONNIER_G2:
+        composite_diffusivity(CHARBONNIER, PM_G2, evolution_[i].Lx, evolution_[i].Ly,
+                              gLow, gHigh, Lflow, options_.kcontrast, w_minmax);
+      break;
+      case COMPOSITE_CHARBONNIER_W:
+        composite_diffusivity(CHARBONNIER, WEICKERT, evolution_[i].Lx, evolution_[i].Ly,
+                              gLow, gHigh, Lflow, options_.kcontrast, w_minmax);
+      break;
       default:
         cerr << "Diffusivity: " << options_.diffusivity << " is not supported" << endl;
         return -1;

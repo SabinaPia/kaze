@@ -44,7 +44,9 @@ enum DIFFUSIVITY_TYPE {
   GEMAN_MCCLURE = 4,
   COMPOSITE_G1_G2 = 5,
   COMPOSITE_G2_CHARBONNIER = 6, 
-  COMPOSITE_GM_CHARBONNIER = 7
+  COMPOSITE_GM_CHARBONNIER = 7,
+  COMPOSITE_CHARBONNIER_G2 = 8,
+  COMPOSITE_CHARBONNIER_W  = 9
 };
 
 /* ************************************************************************* */
@@ -55,14 +57,14 @@ struct KAZEOptions {
     soffset = 1.60;
     omax = 4;
     nsublevels = 4;
-    dthreshold = 0.0003;
+    dthreshold = 0.0001; //0.0003
     min_dthreshold = 0.000001f;
     use_fed = true;
     descriptor = MSURF;
     diffusivity = PM_G2;
     sderivatives = 1.0;
     kcontrast = 0.001f;
-    kcontrast_percentile = 0.7f;
+    kcontrast_percentile = 0.75f; //0.7f;
     kcontrast_nbins = 300;
     show_results = true;
     save_scale_space = false;

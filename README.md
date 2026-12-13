@@ -1,289 +1,116 @@
+# Coincidencia de Características en Imágenes Urbanas Día-Noche basado en HE-ESIHE y KAZE
 
-## README - KAZE Features
+Modificación de [KAZE](https://github.com/pablofdezalc/kaze) (Alcantarilla et al., ECCV 2012) desarrollada como parte de mi trabajo de investigación. Mejora el emparejamiento de características locales en pares de imágenes urbanas **día–noche**.
 
-Version: 1.8.0
-Date: 11-12-2014
+## Qué se desarrolló
 
-You can get the latest version of the code from github:
-`https://github.com/pablofdezalc/kaze`
+1. **Preprocesamiento de la imagen nocturna**: ecualización de histograma (HE) seguida de ESIHE (*Exposure-based Sub-Image Histogram Equalization*). Opciones: `HE`, `ESIHE`, `HE_ESIHE`.
+2. **Función de conductividad compuesta** `CHARBONNIER_G2` en lugar de la función por defecto de KAZE `G2`. También se añadieron otras difusividades (Geman-McClure, `CHARBONNIER_W`).
+3. **Descriptor U-SURF**, que evita la estimación de orientación sensible al ruido.
+4. **Parámetros por defecto ajustados**: `dthreshold = 0.0001`, `kcontrast_percentile = 0.75`.
 
-## CHANGELOG
-Version: 1.8.0
-Changes:
-- The code has been changed for compatibility with OpenCV 3.0. Note that in OpenCV 3.0, SURF and SIFT have been moved to opencv2/xfeatures2d.hpp.
- If you want to compile kaze_compare, you will need to download and compile opencv_contrib: `https://github.com/Itseez/opencv_contrib`
-- Some speed-ups have been introduced
+## Programas añadidos
 
-Version: 1.7.0
-Changes:
-- KAZEConfig.h added, now all the configuration options are defined in this file
-- New descriptors interface using DESCRIPTOR_TYPE
-- Matlab mex interface added
+| Programa | Función |
+|---|---|
+| `preprocessing` | Módulo de preprocesamiento de imágenes nocturnas: `HE`, `ESIHE` y `HE_ESIHE` |
+| `esihe_test` | Visualiza el efecto de ESIHE sobre una imagen |
+| `daynight_match` | Empareja una imagen diurna y una nocturna, con preprocesamiento opcional |
+| `kaze_extract` | Exporta keypoints y descriptores por imagen, con preprocesamiento nocturno opcional |
 
-Version: 1.6.0
-Changes:
-- Code style has been changed substantially to match portability with other libraries
-- Matching is now performed using OpenCV BruteForce matching
-- KAZE Features now uses by default Fast Explicit Diffusion (FED) for discretizing the
-  nonlinear diffusion equation. See use_fed command line option.
-  With FED, KAZE is much faster than using AOS
+También se añadieron la evaluación contra *ground truth* (precisión, *recall*, repetibilidad, salida CSV), la visualización de inliers/outliers y el script de evaluación Oxford-Mikolajczyk.
 
-For more information about FED, please check:
+## Dataset
 
-1. **Fast Explicit Diffusion for Accelerated Features in Nonlinear Scale Spaces**. Pablo F. Alcantarilla, J. Nuevo and Adrien Bartoli. _In British Machine Vision Conference (BMVC), Bristol, UK, September 2013._
+Evaluación con **DNIM** (17 secuencias, 1722 imágenes, cámara fija, capturas cada ~30 min durante 24 h).
 
-2. **From box filtering to fast explicit diffusion**. S. Grewenig, J. Weickert, and A. Bruhn. _In Proceedings of the DAGM Symposium on Pattern Recognition, pages 533–542, 2010._
+![DNIM](docs/images/dnim-5.png)
 
-Version: 1.5.2
-Changes:
-- KAZE Features now support OpenMP parallelization. This improves speed
-  with respect to previous version in 30%
-- Boost library dependency has been removed
-- Bug corrected: In the previous version, the Clipping_Descriptor function
-  with 3 input parameters was missing. Thanks to Mario Maresca
+**Dificultades:**
+- Cambio de iluminación fuerte y poco uniforme entre día y noche.
+- Imágenes nocturnas con poco contraste, poco detalle y ruido.
+- Condiciones naturales que degradan la imagen, como niebla o cambios de clima en algunas secuencias.
+- Sin correspondencias anotadas: se definió un *ground truth* propio (homografía identidad, distancia < 3 px y razón de escala entre 0.5 y 2.0).
 
-Version: 1.5.1
-Changes:
-- Integrated modifications from 1.5 into the old Ipoint interface
-  The old interface library is named kaze_features_1_5_1_old
-- Corrected a bug in checking descriptors limits
+## Resultados
 
-Version: 1.5
-Changes:
+Promedio por par sobre **31 649 pares** día–noche de DNIM. Criterio de correspondencia igual para todas las técnicas: distancia entre centros < 3 px y razón de escalas entre 0.5 y 2.0.
 
-- Important: Remove of Ipoint class interface. Now the code uses cv::KeyPoint for
-  computing features and cv::Mat to store the descriptors
-- Remove of Check_Descriptors_Limits check. The check if a descriptor is out
-  of the image is done now in Determinant_Hessian_Parallel
-- Speeded-up computation of Scharr-kernel derivatives
-- Use OpenCV functions for measuring time computations
-- Bug corrected with the number of sublevels Do_Subpixel_Refinement
+| Técnica | K₁ | K₂ | N_f | N_c | N | Repetibilidad | Precisión | Recall |
+|---|---:|---:|---:|---:|---:|:---:|:---:|:---:|
+| KAZE | 1568.99 | 1025.76 | 35.34 | 13.42 | 242.43 | 0.1590 | 0.1795 | 0.0348 |
+| AKAZE | 1117.12 | 636.68 | 35.19 | 7.39 | 164.37 | 0.1441 | 0.1110 | 0.0256 |
+| ORB | 493.70 | 499.02 | 9.08 | 0.69 | 34.88 | 0.0721 | 0.0474 | 0.0103 |
+| BRISK | 4084.76 | 2274.07 | 51.91 | 10.66 | 889.43 | 0.2366 | 0.1251 | 0.0091 |
+| SIFT | 2099.99 | 1035.83 | 77.76 | 12.79 | 242.02 | 0.1213 | 0.1372 | 0.0482 |
+| **Método propuesto** | 1792.16 | 1886.66 | 70.24 | **38.44** | 446.98 | **0.255** | **0.374** | **0.067** |
 
-Version: 1.4
-Changes:
+K₁, K₂: puntos detectados de día y de noche · N_f: correspondencias devueltas · N_c: correspondencias correctas · N: puntos diurnos que reaparecen de noche.
 
-- Bug corrected in Compute_K_Percentile. Thanks to Willem Sanberg
-  Declaring the static array hist[nbins] has compilation problems with
-  Microsoft Visual Studio Express 2010
-  Now, the array memory is allocated in runtime
-- G-SURF descriptor pattern added as a possible option for the descriptor
-  G-SURF descriptor is a novel family of descriptors that measure blurring
-  and detail enhancing information at a certain scale level. G-SURF has been
-  introduced recently in Pablo F. Alcantarilla, Luis M. Bergasa and
-  Andrew J. Davison, Gauge-SURF Descriptors, Image and Vision Computing 31(1), 2013
-- In version 1.3 the Check_Maximum_Neighbourhood was more strict in the
-  sense that the detector response should be higher than the neighbors response
-  plus a constant value. This produced in general less detected keypoints for
-  some images. I modified the code back to the Check_Maximum_Neighbourhood from
-  version 1.2 or below
-- Bug corrected with the sample step and pattern size in SURF extended descriptor
+**Conclusión:** el método propuesto obtiene la mayor repetibilidad, precisión y *recall*, con casi el triple de correspondencias correctas que KAZE (38.44 vs 13.42), y mantiene el número de puntos detectados de día y de noche.
 
-Version: 1.3
-Changes:
+### Par de ejemplo
 
-- Modifications of the CMakeLists.txt and code structure
-- Several code improvements that make the algorithm faster. Thanks to Jesús Nuevo
-- Small bug corrected with the sample step and pattern size in SURF descriptor
+| Técnica | K₁ | K₂ | N_f | N_c | Repetibilidad | Precisión | Recall |
+|---|---:|---:|---:|---:|:---:|:---:|:---:|
+| KAZE | 2896 | 471 | 21 | 0 | 0.0349 | 0.0000 | 0.0000 |
+| AKAZE | 2498 | 216 | 66 | 0 | 0.0188 | 0.0000 | 0.0000 |
+| ORB | 500 | 500 | 1 | 0 | 0.0120 | 0.0000 | 0.0000 |
+| BRISK | 5446 | 1183 | 43 | 0 | 0.0432 | 0.0000 | 0.0000 |
+| SIFT | 6170 | 689 | 108 | 6 | 0.0410 | 0.0556 | 0.0237 |
+| KAZE modificado sin preprocesamiento | 2927 | 603 | 40 | 4 | 0.0560 | 0.1000 | 0.0244 |
+| **Método propuesto** | 2927 | 2919 | 67 | **38** | **0.2487** | **0.5672** | **0.0522** |
 
-Version: 1.2
-Changes:
+Líneas verdes: correspondencias correctas. Líneas rojas: correspondencias falsas.
 
-- Small improvement in speed due to the use of pointer-based access instead of .at method in OpenCV Mat. Thanks to Martín Peris
-- Bug in the default initialization of the descriptor has been corrected. Thanks to José Javier Yebes
-- Bug in Subpixel Refinement has been corrected
+| | |
+|:---:|:---:|
+| **KAZE**<br><img src="docs/images/KAZE_MATCH.png" width="400"> | **AKAZE**<br><img src="docs/images/AKAZE_MATCH.jpg" width="400"> |
+| **ORB**<br><img src="docs/images/ORB_MATCH.jpg" width="400"> | **SIFT**<br><img src="docs/images/SIFT_MATCH.jpg" width="400"> |
+| **BRISK**<br><img src="docs/images/BRISK_MATCH.jpg" width="400"> | **KAZE modificado sin preprocesamiento**<br><img src="docs/images/matches_color_propuesta_sin_pre.png" width="400"> |
 
-Version: 1.1 
-Changes:
+**Método propuesto**
 
-- The code has been cleaned up a bit and some functions that were not used were removed
-- Added the option for extended descriptors. Now you can choose between 64 or 128 descriptors
-- Results visualization can be turned on/off from command line with the show_results option
-- kaze_compare program added that compares KAZE against SIFT, SURF (OpenCV)
-- Now kaze_match and kaze_compare can work with images that have different resolution between them
+<img src="docs/images/PROPUESTA_MATCHES_VERDES.png" width="600">
 
-## What is this file?
-
-This file explains how to make use of source code for computing KAZE features
-and two practical image matching applications.
-
-## Library Dependencies
-
-The code is mainly based on the **OpenCV** library using the C++ interface.
-
-In order to compile the code, the following libraries to be installed on your system:
-- **OpenCV** version 2.4.0 or higher
-- **Cmake** version 2.6 or higher
-
-If you want to use **OpenMP** parallelization you will need to install OpenMP in your system
-In Linux you can do this by installing the **gomp** library
-
-- Since version 1.5.2 KAZE features does not use **Boost**
-
-You will also need **doxygen** in case you need to generate the documentation
-
-Tested compilers
-- GCC 4.2-4.7
-
-Tested systems:
-- Ubuntu 11.10, 12.04, 12.10
-- Kubuntu 10.04
-- Mac OS 10.6.8
-
-## Getting Started
-
-Compiling:
-1. `$ mkdir build`
-2. `$ cd build>`
-3. `$ cmake ..`
-4. `$ make`
-
-Additionally you can also install the library in `/usr/local/kaze/lib` by typing:
-`$ sudo make install`
-
-If the compilation is successful you should see three executables in the folder bin:
-- `kaze_features`
-- `kaze_match`
-- `kaze_compare`
-
-Additionally, the library `libKAZE[.a, .lib]` will be created in the `lib` folder.
-
-If there is any error in the compilation, perhaps some libraries are missing.
-Please check the Library dependencies section.
-
-Examples:
-To see how the code works, examine the two examples provided.
-
-## Documentation
-In the working folder type:
-`doxygen`
-
-The documentation will be generated in the `doc` folder.
-
-## Computing KAZE Features
-
-For running the program you need to type in the command line the following arguments:
-`./kaze_features img.jpg [options]`
-
-The options are not mandatory. In case you do not specify additional options, default arguments will be
-used. Here is a description of the additional options:
-
-- `--verbose` if verbosity is required
-- `--help` for showing the command line options
-- `--soffset` the base scale offset (sigma units)
-- `--omax` the coarsest nonlinear scale space level (sigma units)
-- `--nsublevels` number of sublevels per octave
-- `--dthreshold` Feature detector threshold response for accepting points
-- `--descriptor` Descriptor Type 0 -> SURF, 1 -> M-SURF, 2 -> G-SURF
-- `--use_fed` 0 -> AOS, 1 -> FED
-- `--upright` 0 -> Rotation Invariant, 1 -> No Rotation Invariant
-- `--extended 0` -> Normal Descriptor (64), 1 -> Extended Descriptor (128)
-- `--show_results` 1 in case we want to show detection results. 0 otherwise
-
-Important Things:
-- Check config.h in case you would like to change the value of some default settings
-- The k constrast factor is computed as the 70% percentile of the gradient histogram of a
-smoothed version of the original image. Normally, this empirical value gives good results, but
-depending on the input image the diffusion will not be good enough. Therefore I highly
-recommend you to visualize the output images from save_scale_space and test with other k
-factors if the results are not satisfactory
-
-## Image Matching Example with KAZE Features
-
-The code contains one program to perform image matching between two images.
-If the ground truth transformation is not provided, the program estimates a fundamental matrix using
-RANSAC between the set of correspondences between the two images.
-
-For running the program you need to type in the command line the following arguments:
-`./kaze_match img1.jpg img2.pgm homography.txt [options]`
-
-The datasets folder contains the **Iguazu** dataset described in the paper and additional datasets from Mykolajczyk et al. evaluation.
-The **Iguazu** dataset was generated by adding Gaussian noise of increasing standard deviation.
-
-For example, with the default configuration parameters used in the current code version you should get
-the following results:
-
+## Compilación y uso (Windows)
+ 
+**Entorno probado:** Windows 11, Ryzen 7, 16 GB RAM, RTX 3050 6 GB. KAZE corre en CPU (no se usa GPU).
+ 
+| Herramienta | Versión / detalle |
+|---|---|
+| Visual Studio 2022 Community | Carga "Desarrollo de escritorio con C++" + MSVC v141 |
+| Git | Instalación por defecto |
+| CMake | 4.4.4 (añadido al PATH) |
+| OpenCV | 3.4.16 precompilado, extraído en `C:\opencv` |
+| PATH de usuario | `C:\opencv\build\x64\vc15\bin` (para que el `.exe` encuentre las DLL de OpenCV) |
+ 
+Verifica el PATH con `where.exe opencv_world3416.dll`.
+ 
+**Compilar** (clonar el repo en una carpeta sin espacios):
+ 
+```powershell
+mkdir build; cd build
+cmake .. -G "Visual Studio 17 2022" -A x64 "-DOpenCV_DIR=C:/opencv/build/x64/vc15/lib" "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+cmake --build . --config Release
 ```
-./kaze_match ../../datasets/iguazu/img1.pgm
-              ../../datasets/iguazu/img4.pgm
-              ../../datasets/iguazu/H1to4p
+ 
+Las comillas evitan que PowerShell parta `3.5`, y la ruta `vc15/lib` hace que OpenCV sea reconocido con VS 2022.
+ 
+**Ejemplos** (desde la raíz del repo):
+ 
+```powershell
+# KAZE original
+.\build\bin\Release\kaze_match.exe .\datasets\DNIM\day4.jpg .\datasets\DNIM\night.jpg
+ 
+# Método propuesto
+.\build\bin\Release\daynight_match.exe .\datasets\DNIM\day4.jpg .\datasets\DNIM\night.jpg
+ 
+# Método propuesto sin preprocesamiento
+.\build\bin\Release\daynight_match.exe .\datasets\DNIM\day4.jpg .\datasets\DNIM\night.jpg --preprocess none
 ```
 
-```
-Number of Keypoints Image 1: 1825
-Number of Keypoints Image 2: 1634
-KAZE Features Extraction Time (ms): 992.943
-Matching Descriptors Time (ms): 14.2714
-Number of Matches: 981
-Number of Inliers: 854
-Number of Outliers: 127
-Inliers Ratio: 87.054
-```
+## Créditos
 
-## Image Matching Comparison between KAZE, SIFT and SURF (OpenCV)
-
-The code contains one program to perform image matching between two images, showing a comparison between KAZE features, SIFT
-and SURF. All these implementations are based on the OpenCV library. 
-
-The program assumes that the ground truth transformation is provided
-
-For running the program you need to type in the command line the following arguments:
-`./kaze_compare img1.jpg img2.pgm homography.txt [options]`
-
-For example, running kaze_compare with the first and third images from the boat dataset you should get the following results:
-
-```
-./kaze_compare ../../datasets/boat/img1.pgm
-               ../../datasets/boat/img3.pgm
-               ../../datasets/boat/H1to3p
-```
-```
-SIFT Results
-**************************************
-Number of Keypoints Image 1: 2000
-Number of Keypoints Image 2: 2000
-Number of Matches: 746
-Number of Inliers: 690
-Number of Outliers: 56
-Inliers Ratio: 92.4933
-SIFT Features Extraction Time (ms): 1087.91
-
-SURF Results
-**************************************
-Number of Keypoints Image 1: 4021
-Number of Keypoints Image 2: 3162
-Number of Matches: 725
-Number of Inliers: 499
-Number of Outliers: 226
-Inliers Ratio: 68.8276
-SURF Features Extraction Time (ms): 133.709
-
-KAZE Results
-**************************************
-Number of Keypoints Image 1: 4795
-Number of Keypoints Image 2: 4061
-Number of Matches: 1908
-Number of Inliers: 1710
-Number of Outliers: 198
-Inliers Ratio: 89.6226
-KAZE Features Extraction Time (ms): 869.032
-```
-
-One of the interesting reasons why you should use KAZE features is because is open source and you can use that freely even in commercial applications, which is not the case
-of SIFT and SURF. The code is released under the BSD license. In general, KAZE results are superior to the other OpenCV methods (in terms of number of inliers and ratio), while being more slower to compute.
-Future work will try to speed-up the process as much as possible while keeping good performance
-
-## Citation
-If you use this code as part of your work, please cite the following paper:
-
-1. **KAZE Features**. Pablo F. Alcantarilla, Adrien Bartoli and Andrew J. Davison. _In European Conference on Computer Vision (ECCV), Fiorenze, Italy. October 2012_.
-
-## Contact Info
-
-**Important**: If you work in a research institution, university, company or you are a freelance and you are using KAZE or A-KAZE in your work, please send me an email!!
-I would like to know the people that are using KAZE around the world!!"
-
-In case you have any question, find any bug in the code or want to share some improvements,
-please contact me:
-
-Pablo F. Alcantarilla
-email: pablofdezalc@gmail.com
+- **KAZE**: P. F. Alcantarilla, A. Bartoli, A. J. Davison, *KAZE Features*, ECCV 2012.
+- **ESIHE**: K. Singh, R. Kapoor, *Image Enhancement Using Exposure Based Sub Image Histogram Equalization*, Pattern Recognition Letters, vol. 36, pp. 10–14, 2014. [DOI: 10.1016/j.patrec.2013.08.024](https://doi.org/10.1016/j.patrec.2013.08.024)

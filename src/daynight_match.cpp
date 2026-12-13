@@ -10,10 +10,30 @@ using namespace std;
 static bool g_show = true;
 static bool g_csv = false;
 
-const float MAX_H_ERROR = 3; //2.50;  // Maximum error in pixels to accept an inlier
-const float DRATIO = .80;        // NNDR matching value
+const float MAX_H_ERROR = 3;  // Maximum error in pixels to accept an inlier
+const float DRATIO = .80;  // NNDR matching value
 
 /* ************************************************************************* */
+
+static void save_descriptors_csv(const string& name, const vector<cv::KeyPoint>& k, const cv::Mat& d) {
+  ofstream f(name);
+  for (size_t i = 0; i < k.size(); i++) {
+    f << k[i].pt.x << "," << k[i].pt.y << "," << k[i].size;
+    for (int j = 0; j < d.cols; j++) f << "," << d.at<float>((int)i, j);
+    f << "\n";
+  }
+}
+
+static void save_keypoints(const string& name, const cv::Mat& gray,
+                           const vector<cv::KeyPoint>& kpts, bool rich) {
+  cv::Mat out;
+  cv::cvtColor(gray, out, cv::COLOR_GRAY2BGR);
+  int flags = cv::DrawMatchesFlags::DRAW_OVER_OUTIMG;
+  if (rich) flags |= cv::DrawMatchesFlags::DRAW_RICH_KEYPOINTS;
+  cv::drawKeypoints(out, kpts, out, cv::Scalar(0, 255, 0), flags);
+  cv::imwrite(name, out);
+}
+
 // Accepts a number (e.g. 9) or a name (e.g. GSURF)
 static bool parse_descriptor(const string& text, DESCRIPTOR_TYPE& desc) {
   if (!text.empty() && all_of(text.begin(), text.end(), ::isdigit)) {
@@ -113,6 +133,9 @@ static int parse_input_options(KAZEOptions& options, string& img_path1, string& 
 int main(int argc, char* argv[]) {
 
   KAZEOptions options;
+  options.diffusivity = COMPOSITE_CHARBONNIER_G2;  // 8
+  options.descriptor  = SURF_UPRIGHT;              // 0
+
   cv::Mat img1, img1_32, img2, img2_32, img1_rgb, img2_rgb;
   cv::Mat desc1, desc2, HG;
   string img_path1, img_path2, homography_path;
@@ -132,11 +155,13 @@ int main(int argc, char* argv[]) {
     cerr << "Error loading image: " << img_path1 << endl;
     return -1;
   }
+ 
   img2 = cv::imread(img_path2, 0);
   if (img2.data == NULL) {
     cerr << "Error loading image: " << img_path2 << endl;
     return -1;
   }
+
 
   // Read both images in color (only for the color matching visualization)
   cv::Mat img1_color = cv::imread(img_path1, cv::IMREAD_COLOR);
@@ -150,11 +175,13 @@ int main(int argc, char* argv[]) {
   cv::Mat esihe_img   = preprocessing::apply(preprocessing::Method::ESIHE, img2);
   cv::Mat he_esihe_img = preprocessing::apply(preprocessing::Method::HE_ESIHE, img2);
 
+  /*
+  cv::imwrite("day_gray_cpp.png",     img1);
   cv::imwrite("night_gray_cpp.png",     img2);
   cv::imwrite("night_he_cpp.png",       he_img);
   cv::imwrite("night_esihe_cpp.png",    esihe_img);
   cv::imwrite("night_he_esihe_cpp.png", he_esihe_img);
-
+  */
   // The second image is the night image: apply the selected preprocessing
   // (on the 8-bit image, before the float conversion)
   img2 = preprocessing::apply(method, img2);
@@ -179,11 +206,17 @@ int main(int argc, char* argv[]) {
 
   evolution1.Create_Nonlinear_Scale_Space(img1_32);
   evolution1.Feature_Detection(kpts1);
+  //save_keypoints("day_1_detection.png", img1, kpts1, false);
   evolution1.Compute_Descriptors(kpts1, desc1);
+  //save_keypoints("day_2_descriptor_rich.png", img1, kpts1, true);
+  //save_descriptors_csv("descriptors_day.csv", kpts1, desc1);  
 
   evolution2.Create_Nonlinear_Scale_Space(img2_32);
   evolution2.Feature_Detection(kpts2);
+  //save_keypoints("night_1_detection.png", img2, kpts2, false);
   evolution2.Compute_Descriptors(kpts2, desc2);
+  //save_keypoints("night_2_descriptor_rich.png", img2, kpts2, true);
+  //save_descriptors_csv("descriptors_night.csv", kpts2, desc2);
 
   t2 = cv::getTickCount();
   tkaze = 1000.0*(t2-t1) / cv::getTickFrequency();
@@ -191,32 +224,70 @@ int main(int argc, char* argv[]) {
   nkpts1 = kpts1.size();
   nkpts2 = kpts2.size();
 
-  // Matching descriptors
+  // ---- Criterios idénticos a Colab ----
+  const float UMBRAL_PX = 3.0f, SMIN = 0.5f, SMAX = 2.0f;
+  const float PLACEBO_DX = 40.f, PLACEBO_DY = 25.f;
+
+  // Correspondencia GT: centros a <= 3 px y razón de size (noche/día) en [0.5, 2.0]
+  auto es_corr = [&](const cv::KeyPoint& a, const cv::KeyPoint& b, float dx, float dy) {
+    float ex = a.pt.x - (b.pt.x + dx), ey = a.pt.y - (b.pt.y + dy);
+    if (ex*ex + ey*ey > UMBRAL_PX*UMBRAL_PX) return false;
+    float r = b.size / std::max(a.size, 1e-12f);
+    return r >= SMIN && r <= SMAX;
+  };
+
+  // N = puntos de día con al menos una pareja en la noche
+  auto contar_N = [&](float dx, float dy) {
+    int n = 0;
+    for (size_t i = 0; i < kpts1.size(); i++)
+      for (size_t j = 0; j < kpts2.size(); j++)
+        if (es_corr(kpts1[i], kpts2[j], dx, dy)) { n++; break; }
+    return n;
+  };
+
+  int N  = contar_N(0.f, 0.f);
+  int N0 = contar_N(PLACEBO_DX, PLACEBO_DY);
+
+  // Matching (L2, k=2, ratio test)
   vector<cv::Point2f> matches, inliers;
   cv::Ptr<cv::DescriptorMatcher> matcher_l2 = cv::DescriptorMatcher::create("BruteForce");
 
   t1 = cv::getTickCount();
-  matcher_l2->knnMatch(desc1, desc2, dmatches, 2);
-  matches2points_nndr(kpts1, kpts2, dmatches, matches, DRATIO);
+  if (desc1.rows > 0 && desc2.rows >= 2)
+    matcher_l2->knnMatch(desc1, desc2, dmatches, 2);
+
+  for (size_t i = 0; i < dmatches.size(); i++) {
+    if (dmatches[i].size() < 2) continue;
+    const cv::DMatch& m = dmatches[i][0];
+    if (!(m.distance < DRATIO * dmatches[i][1].distance)) continue;
+
+    const cv::KeyPoint& a = kpts1[m.queryIdx];   // day
+    const cv::KeyPoint& b = kpts2[m.trainIdx];   // night
+    matches.push_back(a.pt);
+    matches.push_back(b.pt);
+    if (es_corr(a, b, 0.f, 0.f)) {               // match correct GT
+      inliers.push_back(a.pt);
+      inliers.push_back(b.pt);
+    }
+  }
   t2 = cv::getTickCount();
   tmatch = 1000.0*(t2-t1) / cv::getTickFrequency();
 
-  // Inliers
-  if (use_ransac == false)
-    compute_inliers_homography(matches, inliers, HG, MAX_H_ERROR);
-  else
-    compute_inliers_ransac(matches, inliers, MAX_H_ERROR, false);
-
-  nmatches = matches.size()/2;
-  ninliers = inliers.size()/2;
+  nmatches  = matches.size()/2;                  // Nf
+  ninliers  = inliers.size()/2;                  // Nc
   noutliers = nmatches - ninliers;
-  ratio = nmatches > 0 ? 100.0*((float) ninliers / (float) nmatches) : 0.f;
+  ratio = nmatches > 0 ? 100.0*((float)ninliers/(float)nmatches) : 0.f;   // precisión (%)
+
+  float repetibilidad = nkpts1 ? (float)N  / nkpts1 : 0.f;
+  float rep_placebo   = nkpts1 ? (float)N0 / nkpts1 : 0.f;
+  float recall        = N      ? (float)ninliers / N : 0.f;
 
   if (g_csv) {
-    // image1,image2,preprocess,kpts1,kpts2,matches,inliers,outliers,ratio,kaze_ms,match_ms
+   // image1,image2,preprocess,kpts1,kpts2,matches,inliers,outliers,ratio,kaze_ms,match_ms,N,repetibilidad,rep_placebo,recall
     cout << img_path1 << "," << img_path2 << "," << preprocessing::name(method) << ","
          << nkpts1 << "," << nkpts2 << "," << nmatches << "," << ninliers << ","
-         << noutliers << "," << ratio << "," << tkaze << "," << tmatch << endl;
+         << noutliers << "," << ratio << "," << tkaze << "," << tmatch << "," 
+         << N << "," << repetibilidad << "," << rep_placebo << "," << recall << endl;
   }
   else {
     cout << "Preprocessing (night image): " << preprocessing::name(method) << endl;
@@ -227,7 +298,10 @@ int main(int argc, char* argv[]) {
     cout << "Number of Matches: " << nmatches << endl;
     cout << "Number of Inliers: " << ninliers << endl;
     cout << "Number of Outliers: " << noutliers << endl;
-    cout << "Inliers Ratio: " << ratio << endl << endl;
+    cout << "Inliers Ratio: " << ratio << endl;
+    cout << "N (day with pair in night): " << N << endl;
+    cout << "Repeatability: " << repetibilidad << endl;
+    cout << "Recall: " << recall << endl << endl;
   }
 
   if (g_show) {
@@ -258,10 +332,11 @@ int main(int argc, char* argv[]) {
       cv::Point2f p1 = inliers[i];
       cv::Point2f p2 = inliers[i + 1] + cv::Point2f((float)img1_color.cols, 0.f);
       cv::Scalar color(rng.uniform(0, 256), rng.uniform(0, 256), rng.uniform(0, 256));
-      cv::line(canvas_color, p1, p2, color, 1, cv::LINE_AA);
+      cv::line(canvas_color, p1, p2, cv::Scalar(0, 255, 0), 1, cv::LINE_AA); // cv::Scalar(0, 255, 0) original -> color
     }
-    cv::imwrite("matches_color.png", canvas_color);
+    //cv::imwrite("matches_color.png", canvas_color);
 
+    //cv::namedWindow("Image 1 gray", cv::WINDOW_NORMAL);
     cv::namedWindow("Image 1", cv::WINDOW_NORMAL);
     cv::namedWindow("Image 2 (preprocessed)", cv::WINDOW_NORMAL);
     cv::namedWindow("Matches", cv::WINDOW_NORMAL);
@@ -269,6 +344,7 @@ int main(int argc, char* argv[]) {
     cv::resizeWindow("Matches", 1200, 400);
     cv::resizeWindow("Matches (color)", 1200, 400);
 
+    //cv::imshow("Image 1 gray", img1);
     cv::imshow("Image 1", img1_rgb);
     cv::imshow("Image 2 (preprocessed)", img2_rgb);
     cv::imshow("Matches", canvas);

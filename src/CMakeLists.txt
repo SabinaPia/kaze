@@ -66,6 +66,10 @@ target_link_libraries(esihe_test KAZE)
 add_executable(daynight_match daynight_match.cpp)
 target_link_libraries(daynight_match KAZE)
 
+#Extract features and save to a binary file
+add_executable(kaze_extract kaze_extract.cpp)
+target_link_libraries(kaze_extract KAZE)
+
 # ============================================================================ #
 # Library installation
 install(TARGETS KAZE DESTINATION ${KAZE_INSTALL_PREFIX})

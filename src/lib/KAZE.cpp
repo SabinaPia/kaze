@@ -149,6 +149,17 @@ int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
   gaussian_2D_convolution(evolution_[0].Lt, evolution_[0].Lt, 0, 0, options_.soffset);
   evolution_[0].Lt.copyTo(evolution_[0].Lsmooth);
 
+  //save image gaussiano sigma_0
+  /*
+  static int n_saved = 0;
+  const std::string tag = (n_saved == 0) ? "day" : "night";
+  n_saved++;
+
+  cv::Mat tmp;
+  evolution_[0].Lt.convertTo(tmp, CV_8U, 255.0);
+  cv::imwrite(tag + "_gauss_sigma0.png", tmp);
+  */
+
   // Allocate memory for the flow and step images
   cv::Mat Lflow = cv::Mat::zeros(evolution_[0].Lt.rows, evolution_[0].Lt.cols, CV_32F);
   cv::Mat Lstep = cv::Mat::zeros(evolution_[0].Lt.rows, evolution_[0].Lt.cols, CV_32F);
@@ -248,6 +259,13 @@ int KAZE::Create_Nonlinear_Scale_Space(const cv::Mat& img) {
       cout << "Computed image evolution step " << i << " Evolution time: " << evolution_[i].etime <<
               " Sigma: " << evolution_[i].esigma << endl;
     }
+    /*
+    cv::Mat lvl;
+    evolution_[i].Lt.convertTo(lvl, CV_8U, 255.0);
+    char buf[128];
+    sprintf(buf, "%s_scale_%02d.png", tag.c_str(), (int)i);
+    cv::imwrite(buf, lvl);
+    */
   }
 
   t2 = cv::getTickCount();
@@ -328,6 +346,17 @@ void KAZE::Compute_Detector_Response() {
       for (int jx = 0; jx < options_.img_width; jx++)
        ldet[jx] = (lxx[jx]*lyy[jx]-lxy[jx]*lxy[jx])*sigma_size_quat;
     }
+    /*
+    static int n_calls = 0;
+    const char* tg = (n_calls / (int)evolution_.size() == 0) ? "day" : "night";
+    n_calls++;
+
+    cv::Mat pos = cv::max(evolution_[i].Ldet, 0.0), det8;
+    cv::normalize(pos, det8, 0, 255, cv::NORM_MINMAX, CV_8U);
+    char buf[128];
+    sprintf(buf, "%s_detector_%02d.png", tg, (int)i);
+    cv::imwrite(buf, det8);
+    */
   }
 }
 

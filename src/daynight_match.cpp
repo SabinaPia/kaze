@@ -224,19 +224,19 @@ int main(int argc, char* argv[]) {
   nkpts1 = kpts1.size();
   nkpts2 = kpts2.size();
 
-  // ---- Criterios idénticos a Colab ----
+  // ---- Evaluation ----
   const float UMBRAL_PX = 3.0f, SMIN = 0.5f, SMAX = 2.0f;
   const float PLACEBO_DX = 40.f, PLACEBO_DY = 25.f;
 
-  // Correspondencia GT: centros a <= 3 px y razón de size (noche/día) en [0.5, 2.0]
-  auto es_corr = [&](const cv::KeyPoint& a, const cv::KeyPoint& b, float dx, float dy) {
+  // GT correspondence: centers within <= 3 px and size ratio (night/day) in [0.5, 2.0]
+   auto es_corr = [&](const cv::KeyPoint& a, const cv::KeyPoint& b, float dx, float dy) {
     float ex = a.pt.x - (b.pt.x + dx), ey = a.pt.y - (b.pt.y + dy);
     if (ex*ex + ey*ey > UMBRAL_PX*UMBRAL_PX) return false;
     float r = b.size / std::max(a.size, 1e-12f);
     return r >= SMIN && r <= SMAX;
   };
 
-  // N = puntos de día con al menos una pareja en la noche
+  // N = day keypoints with at least one matching pair in the night image
   auto contar_N = [&](float dx, float dy) {
     int n = 0;
     for (size_t i = 0; i < kpts1.size(); i++)
@@ -276,7 +276,7 @@ int main(int argc, char* argv[]) {
   nmatches  = matches.size()/2;                  // Nf
   ninliers  = inliers.size()/2;                  // Nc
   noutliers = nmatches - ninliers;
-  ratio = nmatches > 0 ? 100.0*((float)ninliers/(float)nmatches) : 0.f;   // precisión (%)
+  ratio = nmatches > 0 ? 100.0*((float)ninliers/(float)nmatches) : 0.f;   // precision (%)
 
   float repetibilidad = nkpts1 ? (float)N  / nkpts1 : 0.f;
   float rep_placebo   = nkpts1 ? (float)N0 / nkpts1 : 0.f;

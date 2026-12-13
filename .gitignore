@@ -3,6 +3,13 @@ build_debug/
 datasets/oxford/
 datasets/DNIM/*
 results_*.csv
-
+descriptors_*.csv
+salida_kaze/
+detecciones_KAZE.zip
+*_cpp.png
+*_color.png
 !datasets/DNIM/day.jpg
+!datasets/DNIM/day2.jpg
+!datasets/DNIM/day3.jpg
+!datasets/DNIM/day4.jpg
 !datasets/DNIM/night.jpg

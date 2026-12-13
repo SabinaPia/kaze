@@ -79,6 +79,14 @@ int main( int argc, char *argv[] ) {
     return -1;
   }
 
+  // Read the color images (for visualization only)
+  cv::Mat img1_color = cv::imread(img_path1, cv::IMREAD_COLOR);
+  cv::Mat img2_color = cv::imread(img_path2, cv::IMREAD_COLOR);
+  if (img1_color.empty() || img2_color.empty()) {
+    cerr << "Error loading color images" << endl;
+    return -1;
+  }
+
   // Convert the images to float
   img1.convertTo(img1_32, CV_32F, 1.0/255.0, 0);
   img2.convertTo(img2_32, CV_32F, 1.0/255.0, 0);
@@ -175,15 +183,48 @@ int main( int argc, char *argv[] ) {
       cv::Point2f p2 = inliers[i + 1] + cv::Point2f((float)img1.cols, 0.f);
       cv::line(canvas, p1, p2, cv::Scalar(0, 255, 0), 1, cv::LINE_AA);
     }
+
+    // color canvas
+    cv::Mat canvas_color = cv::Mat::zeros(std::max(img1_color.rows, img2_color.rows),
+                                          img1_color.cols + img2_color.cols, CV_8UC3);
+    img1_color.copyTo(canvas_color(cv::Rect(0, 0, img1_color.cols, img1_color.rows)));
+    img2_color.copyTo(canvas_color(cv::Rect(img1_color.cols, 0, img2_color.cols, img2_color.rows)));
+
+    // outliers = matches - inliers
+    for (size_t i = 0; i + 1 < matches.size(); i += 2) {
+      cv::Point2f p1 = matches[i];
+      cv::Point2f p2 = matches[i + 1] + cv::Point2f((float)img1_color.cols, 0.f);
+      cv::line(canvas_color, p1, p2, cv::Scalar(0, 0, 255), 1, cv::LINE_AA);
+      cv::circle(canvas_color, p1, 3, cv::Scalar(0, 0, 255), -1, cv::LINE_AA);
+      cv::circle(canvas_color, p2, 3, cv::Scalar(0, 0, 255), -1, cv::LINE_AA);
+    }
+
+    // inliers
+    for (size_t i = 0; i + 1 < inliers.size(); i += 2) {
+      cv::Point2f p1 = inliers[i];
+      cv::Point2f p2 = inliers[i + 1] + cv::Point2f((float)img1_color.cols, 0.f);
+      cv::line(canvas_color, p1, p2, cv::Scalar(0, 255, 0), 2, cv::LINE_AA);
+      cv::circle(canvas_color, p1, 3, cv::Scalar(0, 255, 0), -1, cv::LINE_AA);
+      cv::circle(canvas_color, p2, 3, cv::Scalar(0, 255, 0), -1, cv::LINE_AA);
+    }
   
     cv::namedWindow("Image 1", cv::WINDOW_NORMAL);
     cv::namedWindow("Image 2", cv::WINDOW_NORMAL);
     cv::namedWindow("Matches", cv::WINDOW_NORMAL);
     cv::resizeWindow("Matches", 1200, 400); 
+   
+    cv::namedWindow("Matches (color)", cv::WINDOW_NORMAL);
+    cv::resizeWindow("Matches (color)", 1200, 400);
 
     cv::imshow("Image 1",img1_rgb);
     cv::imshow("Image 2",img2_rgb);
     cv::imshow("Matches",canvas);
+  
+    cv::imshow("Matches (color)", canvas_color);
+    /*
+    cv::imwrite("matches_gray.png",  canvas);        // gray, with keypoints and inliers
+    cv::imwrite("matches_color.png", canvas_color);  // color, red = incorrect, green = inliers
+    */
     cv::waitKey(0);
   }
 

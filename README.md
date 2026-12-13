@@ -80,7 +80,7 @@ Líneas verdes: correspondencias correctas. Líneas rojas: correspondencias fals
 | Herramienta | Versión / detalle |
 |---|---|
 | Visual Studio 2022 Community | Carga "Desarrollo de escritorio con C++" + MSVC v141 |
-| Git | Instalación por defecto |
+| Git | Control de versiones (instalación por defecto) |
 | CMake | 4.4.4 (añadido al PATH) |
 | OpenCV | 3.4.16 precompilado, extraído en `C:\opencv` |
 | PATH de usuario | `C:\opencv\build\x64\vc15\bin` (para que el `.exe` encuentre las DLL de OpenCV) |
